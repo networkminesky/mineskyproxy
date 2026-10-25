@@ -86,11 +86,11 @@ public class MineSkyProxy {
         CommandManager commandManager = proxy.getCommandManager();
 
         CommandMeta eventoMeta = commandManager.metaBuilder("evento")
-                .aliases("eventos", "event")
+                .aliases("eventos")
                 .plugin(this)
                 .build();
         commandManager.register(eventoMeta, new EventoCommand(proxy, config, eventProxyManager));
-        logger.info("Comando /evento (/eventos, /event) registrado.");
+        logger.info("Comando /evento (/eventos) registrado.");
 
         CommandMeta staffChatMeta = commandManager.metaBuilder("staffchat")
                 .aliases("s")
