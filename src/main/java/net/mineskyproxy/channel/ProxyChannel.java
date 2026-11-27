@@ -1,6 +1,13 @@
 package net.mineskyproxy.channel;
 
+import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
+
 public final class ProxyChannel {
+
+    public static final MinecraftChannelIdentifier IDENTIFIER =
+            MinecraftChannelIdentifier.create("minesky", "network");
+
+    public static final String MSG_PLAYER_COUNT = "PlayerCount";
 
     // Canal principal no MongoDB Change Streams
     public static final String MAIN_CHANNEL = "minesky:network";

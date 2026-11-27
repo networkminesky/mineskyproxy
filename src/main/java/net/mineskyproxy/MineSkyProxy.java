@@ -13,6 +13,7 @@ import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ProxyServer;
 import net.minesky.api.messaging.Messaging;
 import net.mineskyproxy.addons.Emojis;
+import net.mineskyproxy.channel.PluginMessageListener;
 import net.mineskyproxy.channel.ProxyChannel;
 import net.mineskyproxy.channel.ProxyNetworkListener;
 import net.mineskyproxy.commands.*;
@@ -100,7 +101,9 @@ public class MineSkyProxy {
         }
 
         proxy.getEventManager().register(this, new PlayerEvents());
-        logger.info("Listeners do Velocity registrados com sucesso.");
+        proxy.getChannelRegistrar().register(ProxyChannel.IDENTIFIER);
+        proxy.getEventManager().register(this, new PluginMessageListener(proxy, logger));
+        logger.info("Listeners do Velocity e canal '{}' registrados com sucesso.", ProxyChannel.IDENTIFIER.getId());
 
         CommandManager commandManager = proxy.getCommandManager();
 
@@ -137,6 +140,13 @@ public class MineSkyProxy {
                 .build();
         commandManager.register(spyMeta, tellCommand);
         logger.info("Comandos de Tell (/tell, /r, /socialspy) registrados.");
+
+        CommandMeta lobbyMeta = commandManager.metaBuilder("lobby")
+                .aliases("hub")
+                .plugin(this)
+                .build();
+        commandManager.register(lobbyMeta, new LobbyCommand(proxy));
+        logger.info("Comando /lobby (/hub) registrado.");
 
         CommandMeta pingMeta = commandManager.metaBuilder("ping")
                 .aliases("latency")
