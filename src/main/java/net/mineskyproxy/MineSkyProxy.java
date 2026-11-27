@@ -22,6 +22,12 @@ import net.mineskyproxy.managers.EventProxyManager;
 import net.mineskyproxy.managers.RewardManager;
 import net.mineskyproxy.managers.TellManager;
 import net.mineskyproxy.managers.VanishManager;
+import net.mineskyproxy.database.DualLinkRepository;
+import net.mineskyproxy.database.MainframeLinkRepository;
+import net.mineskyproxy.database.MariaDbLinkRepository;
+import net.mineskyproxy.discord.DiscordService;
+import net.mineskyproxy.discord.registering.CommandRegistering;
+import net.mineskyproxy.utils.SimpleCommand;
 import org.slf4j.Logger;
 
 import java.nio.file.Path;
@@ -45,6 +51,10 @@ public class MineSkyProxy {
     private VanishManager vanishManager;
     private TellManager tellManager;
     private ProxyNetworkListener networkListener;
+    private MariaDbLinkRepository mariaDbLinkRepository;
+    private MainframeLinkRepository mainframeLinkRepository;
+    private DualLinkRepository dualLinkRepository;
+    private DiscordService discordService;
 
     private static MineSkyProxy instance;
 
@@ -72,6 +82,15 @@ public class MineSkyProxy {
         this.vanishManager = new VanishManager();
         this.tellManager = new TellManager();
 
+        this.mariaDbLinkRepository = new MariaDbLinkRepository(logger);
+        this.mainframeLinkRepository = new MainframeLinkRepository(logger);
+        this.dualLinkRepository = new DualLinkRepository(mariaDbLinkRepository, mainframeLinkRepository, proxy, this, logger);
+        this.dualLinkRepository.connect(config.getDatabaseSettings());
+
+        registerDiscordSlashCommandCatalog();
+        this.discordService = new DiscordService(this, proxy, config, dualLinkRepository, logger);
+        this.discordService.start();
+
         if (Messaging.hasObserver()) {
             this.networkListener = new ProxyNetworkListener(proxy, eventProxyManager, rewardManager, vanishManager, logger);
             Messaging.registerListener("MineSkyProxy", this.networkListener);
@@ -96,7 +115,7 @@ public class MineSkyProxy {
                 .aliases("s")
                 .plugin(this)
                 .build();
-        commandManager.register(staffChatMeta, new StaffChatCommand(proxy, config, vanishManager, logger));
+        commandManager.register(staffChatMeta, new StaffChatCommand(proxy, config, vanishManager, discordService, logger));
         logger.info("Comando /staffchat (/s) registrado.");
 
         TellCommand tellCommand = new TellCommand(proxy, tellManager, vanishManager);
@@ -139,6 +158,14 @@ public class MineSkyProxy {
                 .build(), gList);
         logger.info("Comando /globallist registrado.");
 
+        CommandMeta vincularMeta = commandManager.metaBuilder("vincular").plugin(this).build();
+        commandManager.register(vincularMeta, new VincularCommand(this));
+        CommandMeta desvincularMeta = commandManager.metaBuilder("desvincular").plugin(this).build();
+        commandManager.register(desvincularMeta, new DesvincularCommand(this));
+        CommandMeta linkMigrateMeta = commandManager.metaBuilder("linkmigrate").aliases("proxylinkmigrate").plugin(this).build();
+        commandManager.register(linkMigrateMeta, new LinkMigrateCommand(this));
+        logger.info("Comandos de vinculo Discord (/vincular, /desvincular, /linkmigrate) registrados.");
+
         logger.info("MineSkyProxy inicializado e pronto para operacao!");
     }
 
@@ -163,6 +190,14 @@ public class MineSkyProxy {
         if (vanishManager != null) {
             vanishManager.clear();
         }
+
+        if (discordService != null) {
+            discordService.shutdown();
+        }
+        if (dualLinkRepository != null) {
+            dualLinkRepository.shutdown();
+        }
+
         logger.info("MineSkyProxy desativado.");
     }
 
@@ -210,5 +245,24 @@ public class MineSkyProxy {
 
     public static MineSkyProxy getInstance() {
         return instance;
+    }
+
+    public DualLinkRepository getDualLinkRepository() {
+        return dualLinkRepository;
+    }
+
+    public DiscordService getDiscordService() {
+        return discordService;
+    }
+
+    private void registerDiscordSlashCommandCatalog() {
+        CommandRegistering.DISCORD_COMMANDS.clear();
+        CommandRegistering.DISCORD_COMMANDS.add(new SimpleCommand("ip", "Visualizar IP do servidor"));
+        CommandRegistering.DISCORD_COMMANDS.add(new SimpleCommand("versao", "Visualizar a versão atual do servidor"));
+        CommandRegistering.DISCORD_COMMANDS.add(new SimpleCommand("site", "Visualizar o site oficial do servidor"));
+        CommandRegistering.DISCORD_COMMANDS.add(new SimpleCommand("convite", "Obter o link de convite do discord do servidor"));
+        CommandRegistering.DISCORD_COMMANDS.add(new SimpleCommand("loja", "Obter o link da loja do servidor"));
+        CommandRegistering.DISCORD_COMMANDS.add(new SimpleCommand("desvincular", "Desvincular sua conta do Minecraft"));
+        CommandRegistering.DISCORD_COMMANDS.add(new SimpleCommand("vincular", "Vincular sua conta com a do Minecraft"));
     }
 }

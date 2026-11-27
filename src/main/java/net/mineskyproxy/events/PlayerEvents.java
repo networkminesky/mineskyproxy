@@ -14,12 +14,27 @@ public class PlayerEvents {
     public void onJoin(PostLoginEvent e) {
         Player p = e.getPlayer();
 
+        MineSkyProxy instance = MineSkyProxy.getInstance();
+        if (instance != null && instance.getDiscordService() != null) {
+            instance.getServer().getScheduler()
+                    .buildTask(instance, () -> instance.getDiscordService().getCache().loadPlayerProfile(p.getUniqueId()))
+                    .schedule();
+        }
+
         if (p.hasPermission("minesky.spy")) {
             TellManager.getSpy(p.getUniqueId(), spyAtivado -> {
                 if (spyAtivado && p.isActive()) {
                     TellManager.addPlayer(p.getUniqueId());
                 }
             });
+        }
+    }
+
+    @Subscribe
+    public void onDisconnect(DisconnectEvent e) {
+        MineSkyProxy instance = MineSkyProxy.getInstance();
+        if (instance != null && instance.getDiscordService() != null) {
+            instance.getDiscordService().getCache().invalidate(e.getPlayer().getUniqueId());
         }
     }
 

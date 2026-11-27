@@ -14,6 +14,7 @@ import net.kyori.adventure.text.format.TextDecoration;
 import net.mineskyproxy.addons.Emojis;
 import net.mineskyproxy.config.ProxyConfig;
 import net.mineskyproxy.hooks.LuckPermsHook;
+import net.mineskyproxy.discord.DiscordService;
 import net.mineskyproxy.managers.VanishManager;
 import net.mineskyproxy.utils.DiscordWebhook;
 import net.mineskyproxy.utils.TextUtil;
@@ -33,11 +34,19 @@ public class StaffChatCommand implements SimpleCommand {
     private final ProxyConfig config;
     private final VanishManager vanishManager;
     private final Logger logger;
+    private final DiscordService discordService;
 
-    public StaffChatCommand(ProxyServer server, ProxyConfig config, VanishManager vanishManager, Logger logger) {
+    public StaffChatCommand(
+            ProxyServer server,
+            ProxyConfig config,
+            VanishManager vanishManager,
+            DiscordService discordService,
+            Logger logger
+    ) {
         this.server = server;
         this.config = config;
         this.vanishManager = vanishManager;
+        this.discordService = discordService;
         this.logger = logger;
     }
 

@@ -1,0 +1,30 @@
+event-server: "eventos"
+survival-server: "survival"
+fallback-hub: "hub"
+
+database:
+  mariadb:
+    enabled: false
+  mainframe-legacy:
+    enabled: false
+
+discord:
+  enabled: true
+  token: "test-token"
+  guild-id: "123456789"
+  linked-role-id: "111"
+  staff-channel-id: "222"
+  logs-channel-id: "999888777"
+  bot-status: "ONLINE"
+  activity-change-interval: 30
+
+vip-roles:
+  guild-id: "123456789"
+  role-iron: "1"
+  role-gold: "2"
+  role-diamond: "3"
+  role-netherite: "4"
+  role-rubi: "5"
+
+messages:
+  prefix: "<gray>test</gray>"

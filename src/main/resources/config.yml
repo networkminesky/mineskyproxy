@@ -91,3 +91,42 @@ messages:
   help-enviar: "<gold>/evento enviar <jogador></gold> <gray>- Envia um jogador para o evento</gray>"
   help-puxartodos: "<gold>/evento puxartodos</gold> <gray>- Puxa jogadores para o evento</gray>"
   help-reload: "<gold>/evento reload</gold> <gray>- Recarrega a configuração do plugin</gray>"
+
+# =======================================================
+#          MineSkyProxy - Database (Dual Write)
+# =======================================================
+
+database:
+  mariadb:
+    enabled: true
+    host: "127.0.0.1"
+    port: 3306
+    database: "minesky"
+    username: "minesky"
+    password: ""
+    pool-size: 10
+  mainframe-legacy:
+    # Usa a API PlayerDatabase do plugin Mainframe no Velocity (sem URI local)
+    enabled: true
+
+# =======================================================
+#               MineSkyProxy - Discord
+# =======================================================
+
+discord:
+  enabled: true
+  token: ""
+  guild-id: "672661692395814933"
+  linked-role-id: "880921139457708042"
+  staff-channel-id: "1549229512754077737"
+  logs-channel-id: ""
+  bot-status: "ONLINE"
+  activity-change-interval: 20
+
+vip-roles:
+  guild-id: 672661692395814933
+  role-iron: 705951794907447366
+  role-gold: 705952419233660998
+  role-diamond: 736353716256505877
+  role-netherite: 816824166740262923
+  role-rubi: 1069740271010599074

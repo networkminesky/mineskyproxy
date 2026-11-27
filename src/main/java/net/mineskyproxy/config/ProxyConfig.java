@@ -11,7 +11,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 public class ProxyConfig {
 
@@ -39,6 +44,9 @@ public class ProxyConfig {
 
     private final Map<String, String> messages = new HashMap<>();
     private String prefix = "<gradient:#FF5555:#FFAA00><b>MineSky</b></gradient> <dark_gray>»</dark_gray>";
+
+    private DatabaseSettings databaseSettings = defaultDatabaseSettings();
+    private DiscordSettings discordSettings = defaultDiscordSettings();
 
     public ProxyConfig(Path dataDirectory, Logger logger) {
         this.dataDirectory = dataDirectory;
@@ -104,6 +112,9 @@ public class ProxyConfig {
                     messages.put(key, val);
                 }
             }
+
+            loadDatabaseSettings(root.node("database"));
+            loadDiscordSettings(root);
 
             logger.info("Configuracao carregada com sucesso.");
         } catch (IOException e) {
@@ -192,5 +203,106 @@ public class ProxyConfig {
 
     public String getPrefix() {
         return prefix;
+    }
+
+    public DatabaseSettings getDatabaseSettings() {
+        return databaseSettings;
+    }
+
+    public DiscordSettings getDiscordSettings() {
+        return discordSettings;
+    }
+
+    private void loadDatabaseSettings(ConfigurationNode databaseNode) {
+        ConfigurationNode maria = databaseNode.node("mariadb");
+        ConfigurationNode legacy = databaseNode.node("mainframe-legacy");
+
+        databaseSettings = new DatabaseSettings(
+                maria.node("enabled").getBoolean(true),
+                maria.node("host").getString("127.0.0.1"),
+                maria.node("port").getInt(3306),
+                maria.node("database").getString("minesky"),
+                maria.node("username").getString("minesky"),
+                maria.node("password").getString(""),
+                maria.node("pool-size").getInt(10),
+                legacy.node("enabled").getBoolean(true)
+        );
+    }
+
+    private void loadDiscordSettings(ConfigurationNode root) {
+        ConfigurationNode discordRoot = root.node("discord");
+        ConfigurationNode vip = root.node("vip-roles");
+
+        String logsChannelId = discordRoot.node("logs-channel-id").getString("");
+        if (logsChannelId.isBlank()) {
+            long legacyLuckPerms = root.node("luckperms", "log-channel").getLong(0L);
+            if (legacyLuckPerms > 0L) {
+                logsChannelId = String.valueOf(legacyLuckPerms);
+            }
+        }
+
+        String token = discordRoot.node("token").getString("");
+        if (token.isBlank()) {
+            token = root.node("token").getString("");
+        }
+
+        String botStatus = discordRoot.node("bot-status").getString("");
+        if (botStatus.isBlank()) {
+            botStatus = root.node("bot-status").getString("ONLINE");
+        }
+
+        long activityInterval = discordRoot.node("activity-change-interval").getLong(-1L);
+        if (activityInterval < 0) {
+            activityInterval = root.node("activity-change-interval").getLong(20L);
+        }
+
+        DiscordSettings.VipRoleSettings vipSettings = new DiscordSettings.VipRoleSettings(
+                vip.node("guild-id").getString(discordRoot.node("guild-id").getString("672661692395814933")),
+                vip.node("role-iron").getString("705951794907447366"),
+                vip.node("role-gold").getString("705952419233660998"),
+                vip.node("role-diamond").getString("736353716256505877"),
+                vip.node("role-netherite").getString("816824166740262923"),
+                vip.node("role-rubi").getString("1069740271010599074")
+        );
+
+        discordSettings = new DiscordSettings(
+                discordRoot.node("enabled").getBoolean(true),
+                token,
+                botStatus,
+                activityInterval,
+                discordRoot.node("guild-id").getString(vipSettings.guildId()),
+                discordRoot.node("linked-role-id").getString("880921139457708042"),
+                discordRoot.node("staff-channel-id").getString("1549229512754077737"),
+                logsChannelId,
+                vipSettings
+        );
+    }
+
+    private static DatabaseSettings defaultDatabaseSettings() {
+        return new DatabaseSettings(
+                true, "127.0.0.1", 3306, "minesky", "minesky", "", 10,
+                true
+        );
+    }
+
+    private static DiscordSettings defaultDiscordSettings() {
+        return new DiscordSettings(
+                true,
+                "",
+                "ONLINE",
+                20L,
+                "672661692395814933",
+                "880921139457708042",
+                "1549229512754077737",
+                "",
+                new DiscordSettings.VipRoleSettings(
+                        "672661692395814933",
+                        "705951794907447366",
+                        "705952419233660998",
+                        "736353716256505877",
+                        "816824166740262923",
+                        "1069740271010599074"
+                )
+        );
     }
 }
