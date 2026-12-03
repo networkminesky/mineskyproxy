@@ -23,6 +23,7 @@ import net.mineskyproxy.managers.EventProxyManager;
 import net.mineskyproxy.managers.RewardManager;
 import net.mineskyproxy.managers.TellManager;
 import net.mineskyproxy.managers.VanishManager;
+import net.mineskyproxy.messaging.PrivateMessageService;
 import net.mineskyproxy.database.DualLinkRepository;
 import net.mineskyproxy.database.MainframeLinkRepository;
 import net.mineskyproxy.database.MariaDbLinkRepository;
@@ -56,6 +57,7 @@ public class MineSkyProxy {
     private MainframeLinkRepository mainframeLinkRepository;
     private DualLinkRepository dualLinkRepository;
     private DiscordService discordService;
+    private PrivateMessageService privateMessageService;
 
     private static MineSkyProxy instance;
 
@@ -82,6 +84,7 @@ public class MineSkyProxy {
         this.eventProxyManager = new EventProxyManager(proxy, config, logger, rewardManager);
         this.vanishManager = new VanishManager();
         this.tellManager = new TellManager();
+        this.privateMessageService = new PrivateMessageService(proxy, tellManager, vanishManager);
 
         this.mariaDbLinkRepository = new MariaDbLinkRepository(logger);
         this.mainframeLinkRepository = new MainframeLinkRepository(logger);
@@ -102,7 +105,7 @@ public class MineSkyProxy {
 
         proxy.getEventManager().register(this, new PlayerEvents());
         proxy.getChannelRegistrar().register(ProxyChannel.IDENTIFIER);
-        proxy.getEventManager().register(this, new PluginMessageListener(proxy, logger));
+        proxy.getEventManager().register(this, new PluginMessageListener(proxy, vanishManager, logger));
         logger.info("Listeners do Velocity e canal '{}' registrados com sucesso.", ProxyChannel.IDENTIFIER.getId());
 
         CommandManager commandManager = proxy.getCommandManager();
@@ -121,7 +124,7 @@ public class MineSkyProxy {
         commandManager.register(staffChatMeta, new StaffChatCommand(proxy, config, vanishManager, discordService, logger));
         logger.info("Comando /staffchat (/s) registrado.");
 
-        TellCommand tellCommand = new TellCommand(proxy, tellManager, vanishManager);
+        TellCommand tellCommand = new TellCommand(proxy, privateMessageService);
         CommandMeta tellMeta = commandManager.metaBuilder("tell")
                 .aliases("t", "w", "msg", "whisper", "pm", "dm", "m")
                 .plugin(this)
@@ -263,6 +266,10 @@ public class MineSkyProxy {
 
     public DiscordService getDiscordService() {
         return discordService;
+    }
+
+    public PrivateMessageService getPrivateMessageService() {
+        return privateMessageService;
     }
 
     private void registerDiscordSlashCommandCatalog() {

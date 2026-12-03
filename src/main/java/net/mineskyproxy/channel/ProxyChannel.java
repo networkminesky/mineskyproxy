@@ -7,6 +7,7 @@ public final class ProxyChannel {
     public static final MinecraftChannelIdentifier IDENTIFIER =
             MinecraftChannelIdentifier.create("minesky", "network");
 
+    public static final String MSG_CONNECT = "Connect";
     public static final String MSG_PLAYER_COUNT = "PlayerCount";
 
     // Canal principal no MongoDB Change Streams
