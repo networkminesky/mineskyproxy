@@ -10,6 +10,7 @@ import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.utils.MemberCachePolicy;
 import net.mineskyproxy.MineSkyProxy;
 import net.mineskyproxy.config.DiscordSettings;
+
 import org.slf4j.Logger;
 
 import javax.security.auth.login.LoginException;

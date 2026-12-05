@@ -2,6 +2,7 @@ package net.mineskyproxy.config;
 
 import net.kyori.adventure.text.Component;
 import net.mineskyproxy.utils.TextUtil;
+import net.mineskyproxy.vanish.VanishFrames;
 import org.slf4j.Logger;
 import org.spongepowered.configurate.ConfigurationNode;
 import org.spongepowered.configurate.yaml.NodeStyle;
@@ -45,6 +46,7 @@ public class ProxyConfig {
     private final Map<String, String> messages = new HashMap<>();
     private String prefix = "<gradient:#FF5555:#FFAA00><b>MineSky</b></gradient> <dark_gray>»</dark_gray>";
 
+    private String vanishSharedSecret = VanishFrames.DEFAULT_SECRET;
     private DatabaseSettings databaseSettings = defaultDatabaseSettings();
     private DiscordSettings discordSettings = defaultDiscordSettings();
 
@@ -113,6 +115,20 @@ public class ProxyConfig {
                 }
             }
 
+            ConfigurationNode vanishNode = root.node("vanish");
+            String configuredSecret = vanishNode.node("shared-secret").getString("");
+            if (!vanishNode.virtual()) {
+                logger.info("[VANISH] seção vanish carregada do config.yml.");
+            } else {
+                logger.info("[VANISH] seção vanish ausente. Usando fallback.");
+            }
+            if (configuredSecret == null || configuredSecret.isBlank() || VanishFrames.DEFAULT_SECRET.equals(configuredSecret)) {
+                logger.warn("[VANISH][WARN] vanish.shared-secret ausente ou igual a \"minesky-vanish-change-me\".");
+                this.vanishSharedSecret = VanishFrames.DEFAULT_SECRET;
+            } else {
+                this.vanishSharedSecret = configuredSecret;
+                logger.info("[VANISH] SharedSecret customizado.");
+            }
             loadDatabaseSettings(root.node("database"));
             loadDiscordSettings(root);
 
@@ -203,6 +219,10 @@ public class ProxyConfig {
 
     public String getPrefix() {
         return prefix;
+    }
+
+    public String getVanishSharedSecret() {
+        return vanishSharedSecret;
     }
 
     public DatabaseSettings getDatabaseSettings() {

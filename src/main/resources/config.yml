@@ -93,6 +93,14 @@ messages:
   help-reload: "<gold>/evento reload</gold> <gray>- Recarrega a configuração do plugin</gray>"
 
 # =======================================================
+#          MineSkyProxy - Vanish de rede
+# =======================================================
+# O mesmo shared-secret precisa estar em AnarchyVanish e MineSkyVanish
+# (Lobby e Survival). Não registre /v aqui: esse comando continua nos backends.
+vanish:
+  shared-secret: "minesky-vanish-change-me"
+
+# =======================================================
 #          MineSkyProxy - Database (Dual Write)
 # =======================================================
 

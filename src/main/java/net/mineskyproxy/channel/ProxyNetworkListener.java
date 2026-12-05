@@ -13,6 +13,8 @@ import net.mineskyproxy.hooks.GeyserHook;
 import net.mineskyproxy.managers.EventProxyManager;
 import net.mineskyproxy.managers.RewardManager;
 import net.mineskyproxy.managers.VanishManager;
+import net.mineskyproxy.vanish.VanishCoordinator;
+import net.mineskyproxy.vanish.VanishFrames;
 import org.bson.Document;
 import org.slf4j.Logger;
 
@@ -24,14 +26,16 @@ public class ProxyNetworkListener extends MessagingListener {
     private final EventProxyManager eventManager;
     private final RewardManager rewardManager;
     private final VanishManager vanishManager;
+    private final VanishCoordinator vanishCoordinator;
     private final Logger logger;
 
-    public ProxyNetworkListener(ProxyServer proxy, EventProxyManager eventManager, RewardManager rewardManager, VanishManager vanishManager, Logger logger) {
+    public ProxyNetworkListener(ProxyServer proxy, EventProxyManager eventManager, RewardManager rewardManager, VanishManager vanishManager, VanishCoordinator vanishCoordinator, Logger logger) {
         super(ProxyChannel.MAIN_CHANNEL);
         this.proxy = proxy;
         this.eventManager = eventManager;
         this.rewardManager = rewardManager;
         this.vanishManager = vanishManager;
+        this.vanishCoordinator = vanishCoordinator;
         this.logger = logger;
     }
 
@@ -118,18 +122,14 @@ public class ProxyNetworkListener extends MessagingListener {
                     eventManager.handleConnectHub(playerName, targetServer);
                 }
 
-                case ProxyChannel.SUB_VANISH_UPDATE -> {
-                    Document doc = message.asDocument();
-                    String uuidString = doc.getString("uuid");
-                    boolean vanished = doc.getBoolean("vanished", false);
-                    try {
-                        UUID uuid = UUID.fromString(uuidString);
-                        vanishManager.setVanished(uuid, vanished);
-                        logger.debug("[VANISH] Atualizado status de vanish para {}: {}", uuid, vanished);
-                    } catch (IllegalArgumentException ex) {
-                        logger.warn("[VANISH] UUID inválido recebido em vanish-update: {}", uuidString);
+                case VanishFrames.SUB_SYNC -> {
+                    if (vanishCoordinator != null) {
+                        vanishCoordinator.acceptMainframe(message.asDocument());
                     }
                 }
+
+                case ProxyChannel.SUB_VANISH_UPDATE ->
+                        logger.info("[VANISH] vanish-update legado sem HMAC ignorado.");
 
                 case ProxyChannel.SUB_DISCORD -> {
                     Document doc = message.asDocument();

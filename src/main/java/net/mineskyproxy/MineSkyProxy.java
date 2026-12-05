@@ -17,16 +17,18 @@ import net.mineskyproxy.channel.PluginMessageListener;
 import net.mineskyproxy.channel.ProxyChannel;
 import net.mineskyproxy.channel.ProxyNetworkListener;
 import net.mineskyproxy.commands.*;
-import net.mineskyproxy.config.ProxyConfig;
 import net.mineskyproxy.events.PlayerEvents;
 import net.mineskyproxy.managers.EventProxyManager;
 import net.mineskyproxy.managers.RewardManager;
 import net.mineskyproxy.managers.TellManager;
 import net.mineskyproxy.managers.VanishManager;
 import net.mineskyproxy.messaging.PrivateMessageService;
+import net.mineskyproxy.vanish.VanishConnectListener;
+import net.mineskyproxy.vanish.VanishCoordinator;
 import net.mineskyproxy.database.DualLinkRepository;
 import net.mineskyproxy.database.MainframeLinkRepository;
 import net.mineskyproxy.database.MariaDbLinkRepository;
+import net.mineskyproxy.config.ProxyConfig;
 import net.mineskyproxy.discord.DiscordService;
 import net.mineskyproxy.discord.registering.CommandRegistering;
 import net.mineskyproxy.utils.SimpleCommand;
@@ -51,6 +53,7 @@ public class MineSkyProxy {
     private RewardManager rewardManager;
     private EventProxyManager eventProxyManager;
     private VanishManager vanishManager;
+    private VanishCoordinator vanishCoordinator;
     private TellManager tellManager;
     private ProxyNetworkListener networkListener;
     private MariaDbLinkRepository mariaDbLinkRepository;
@@ -82,21 +85,24 @@ public class MineSkyProxy {
 
         this.rewardManager = new RewardManager(proxy, config, logger);
         this.eventProxyManager = new EventProxyManager(proxy, config, logger, rewardManager);
-        this.vanishManager = new VanishManager();
-        this.tellManager = new TellManager();
-        this.privateMessageService = new PrivateMessageService(proxy, tellManager, vanishManager);
 
         this.mariaDbLinkRepository = new MariaDbLinkRepository(logger);
         this.mainframeLinkRepository = new MainframeLinkRepository(logger);
         this.dualLinkRepository = new DualLinkRepository(mariaDbLinkRepository, mainframeLinkRepository, proxy, this, logger);
         this.dualLinkRepository.connect(config.getDatabaseSettings());
 
+        this.vanishManager = new VanishManager(dataDirectory, mariaDbLinkRepository, logger);
+        this.vanishManager.load();
+        this.vanishCoordinator = new VanishCoordinator(proxy, vanishManager, config.getVanishSharedSecret(), logger);
+        this.tellManager = new TellManager();
+        this.privateMessageService = new PrivateMessageService(proxy, tellManager, vanishManager);
+
         registerDiscordSlashCommandCatalog();
         this.discordService = new DiscordService(this, proxy, config, dualLinkRepository, logger);
         this.discordService.start();
 
         if (Messaging.hasObserver()) {
-            this.networkListener = new ProxyNetworkListener(proxy, eventProxyManager, rewardManager, vanishManager, logger);
+            this.networkListener = new ProxyNetworkListener(proxy, eventProxyManager, rewardManager, vanishManager, vanishCoordinator, logger);
             Messaging.registerListener("MineSkyProxy", this.networkListener);
             logger.info("Mainframe Messaging registrado com sucesso no canal '{}'.", ProxyChannel.MAIN_CHANNEL);
         } else {
@@ -104,8 +110,9 @@ public class MineSkyProxy {
         }
 
         proxy.getEventManager().register(this, new PlayerEvents());
+        proxy.getEventManager().register(this, new VanishConnectListener(vanishCoordinator));
         proxy.getChannelRegistrar().register(ProxyChannel.IDENTIFIER);
-        proxy.getEventManager().register(this, new PluginMessageListener(proxy, vanishManager, logger));
+        proxy.getEventManager().register(this, new PluginMessageListener(proxy, vanishManager, vanishCoordinator, logger));
         logger.info("Listeners do Velocity e canal '{}' registrados com sucesso.", ProxyChannel.IDENTIFIER.getId());
 
         CommandManager commandManager = proxy.getCommandManager();
@@ -165,11 +172,22 @@ public class MineSkyProxy {
         commandManager.register(anunciarMeta, new AnunciarCommand(proxy));
         logger.info("Comando /anunciar registrado.");
 
-        final BrigadierCommand gList = GlobalList.createBrigadierCommand(proxy);
+        final BrigadierCommand gList = GlobalList.createBrigadierCommand(proxy, vanishManager);
         commandManager.register(commandManager.metaBuilder(gList)
                 .aliases("globallist")
                 .build(), gList);
         logger.info("Comando /globallist registrado.");
+
+        CommandMeta networkVanishMeta = commandManager.metaBuilder("networkvanish")
+                .aliases("gvanish", "pv")
+                .plugin(this)
+                .build();
+        commandManager.register(networkVanishMeta, new NetworkVanishCommand(vanishCoordinator));
+        CommandMeta findMeta = commandManager.metaBuilder("find")
+                .plugin(this)
+                .build();
+        commandManager.register(findMeta, new FindCommand(proxy, vanishManager));
+        logger.info("Comandos de vanish de rede (/networkvanish, /gvanish, /pv, /find) registrados.");
 
         CommandMeta vincularMeta = commandManager.metaBuilder("vincular").plugin(this).build();
         commandManager.register(vincularMeta, new VincularCommand(this));
@@ -184,8 +202,9 @@ public class MineSkyProxy {
 
     @Subscribe
     public void onDisconnect(DisconnectEvent event) {
-        if (vanishManager != null) {
-            vanishManager.remove(event.getPlayer().getUniqueId());
+        // O vanish persiste no proxy. A presença (servidor atual) é limpa para as listas dos backends.
+        if (vanishCoordinator != null) {
+            vanishCoordinator.onDisconnect(event.getPlayer());
         }
         if (tellManager != null) {
             tellManager.removePlayer(event.getPlayer().getUniqueId());
@@ -201,7 +220,7 @@ public class MineSkyProxy {
         }
 
         if (vanishManager != null) {
-            vanishManager.clear();
+            vanishManager.flush();
         }
 
         if (discordService != null) {

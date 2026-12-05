@@ -69,6 +69,13 @@ public final class MariaDbLinkRepository {
         }
     }
 
+    public Connection openConnection() throws SQLException {
+        if (!isEnabled()) {
+            throw new SQLException("MariaDB desabilitado");
+        }
+        return dataSource.getConnection();
+    }
+
     public void shutdown() {
         if (dataSource != null) {
             dataSource.close();

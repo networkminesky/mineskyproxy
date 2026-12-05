@@ -30,12 +30,13 @@ public final class TextUtil {
             }
         }
 
-        if (input.contains("<") && input.contains(">")) {
-            return MINI_MESSAGE.deserialize(input);
-        }
-
-        if (input.contains("&") || input.contains("§")) {
+        boolean legacy = input.indexOf('&') >= 0 || input.indexOf('§') >= 0;
+        boolean mini = input.contains("<") && input.contains(">");
+        if (legacy) {
             return LEGACY_SERIALIZER.deserialize(input.replace('§', '&'));
+        }
+        if (mini) {
+            return MINI_MESSAGE.deserialize(input);
         }
 
         return MINI_MESSAGE.deserialize(input);

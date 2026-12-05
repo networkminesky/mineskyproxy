@@ -12,20 +12,23 @@ import com.velocitypowered.api.proxy.server.RegisteredServer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.mineskyproxy.managers.VanishManager;
+import net.mineskyproxy.vanish.VanishCoordinator;
+import net.mineskyproxy.vanish.VanishFrames;
 import org.slf4j.Logger;
 
 import java.util.Optional;
-import java.util.UUID;
 
 public class PluginMessageListener {
 
     private final ProxyServer proxy;
     private final VanishManager vanishManager;
+    private final VanishCoordinator vanishCoordinator;
     private final Logger logger;
 
-    public PluginMessageListener(ProxyServer proxy, VanishManager vanishManager, Logger logger) {
+    public PluginMessageListener(ProxyServer proxy, VanishManager vanishManager, VanishCoordinator vanishCoordinator, Logger logger) {
         this.proxy = proxy;
         this.vanishManager = vanishManager;
+        this.vanishCoordinator = vanishCoordinator;
         this.logger = logger;
     }
 
@@ -48,8 +51,14 @@ public class PluginMessageListener {
             switch (subChannel) {
                 case ProxyChannel.MSG_CONNECT -> handleConnect(serverConnection.getPlayer(), in.readUTF());
                 case ProxyChannel.MSG_PLAYER_COUNT -> handlePlayerCount(serverConnection, in.readUTF());
-                case ProxyChannel.SUB_VANISH_UPDATE -> handleVanish(serverConnection.getPlayer(), in.readBoolean());
-                default -> logger.warn("Sub-canal desconhecido recebido em minesky:proxy: {}", subChannel);
+                case VanishFrames.SUB_SYNC, VanishFrames.SUB_QUERY, VanishFrames.SUB_HELLO -> {
+                    if (vanishCoordinator != null) {
+                        vanishCoordinator.accepts(event.getData(), serverConnection);
+                    }
+                }
+                case ProxyChannel.SUB_VANISH_UPDATE ->
+                        logger.warn("[VANISH] vanish-update sem HMAC ignorado. Atualize AnarchyVanish e MineSkyVanish.");
+                default -> logger.warn("Sub-canal desconhecido recebido em minesky:network: {}", subChannel);
             }
         } catch (Exception e) {
             logger.error("Erro ao processar PluginMessage em minesky:network", e);
@@ -71,16 +80,6 @@ public class PluginMessageListener {
                 player.sendMessage(reason);
             }
         });
-    }
-
-    private void handleVanish(Player player, boolean vanished) {
-        try {
-            UUID uuid = player.getUniqueId();
-            vanishManager.setVanished(uuid, vanished);
-            logger.debug("[VANISH] Atualizado status de vanish para {}: {}", uuid, vanished);
-        } catch (IllegalArgumentException ex) {
-            logger.warn("[VANISH] UUID inválido recebido em vanish-update: {}", player.getUniqueId().toString());
-        }
     }
 
     private void handlePlayerCount(ServerConnection serverConnection, String serverName) {
