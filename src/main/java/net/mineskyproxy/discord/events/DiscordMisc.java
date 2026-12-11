@@ -50,6 +50,8 @@ public class DiscordMisc extends ListenerAdapter {
                         .addOption(OptionType.STRING, "nickname", "Insira seu novo Nickname", true),
                 Commands.slash("anunciar", "Broadcast de mensagem")
                         .addOption(OptionType.STRING, "broadcast", "Mensagem", true)
+                        .addOption(OptionType.STRING, "imagem", "URL da imagem (opcional)", false)
+                        .addOption(OptionType.BOOLEAN, "field", "Exibir campo com IP do servidor (padrão: sim)", false)
                         .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
         );
 

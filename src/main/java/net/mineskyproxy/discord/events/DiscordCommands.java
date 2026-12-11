@@ -7,11 +7,15 @@ import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.InteractionHook;
+import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.components.buttons.Button;
 import net.luckperms.api.LuckPermsProvider;
 import net.mineskyproxy.config.DiscordSettings;
 import net.mineskyproxy.discord.DiscordService;
+import net.mineskyproxy.discord.announce.AnnouncePreviewStore;
 import net.mineskyproxy.discord.link.LinkCodeStore;
 import net.mineskyproxy.discord.model.DiscordLink;
 import net.mineskyproxy.utils.TextUtil;
@@ -48,6 +52,61 @@ public class DiscordCommands extends ListenerAdapter {
             case "anunciar" -> handleAnnounce(event, member);
             default -> {
             }
+        }
+    }
+
+    @Override
+    public void onButtonInteraction(ButtonInteractionEvent event) {
+        String componentId = event.getComponentId();
+        if (!componentId.startsWith("announce:")) {
+            return;
+        }
+
+        String[] parts = componentId.split(":", 3);
+        if (parts.length != 3) {
+            return;
+        }
+
+        String action = parts[1];
+        String previewId = parts[2];
+        AnnouncePreviewStore.Draft draft = AnnouncePreviewStore.peek(previewId);
+        if (draft == null) {
+            event.reply("❌ Este preview expirou ou já foi processado.").setEphemeral(true).queue();
+            return;
+        }
+
+        if (!event.getUser().getId().equals(draft.creatorId())) {
+            event.reply("❌ Apenas quem criou o anúncio pode confirmar ou cancelar.").setEphemeral(true).queue();
+            return;
+        }
+
+        Member member = event.getMember();
+        if (member == null || !member.hasPermission(Permission.ADMINISTRATOR)) {
+            event.reply("❌ Você não tem permissão para usar este comando.").setEphemeral(true).queue();
+            return;
+        }
+
+        if ("cancel".equals(action)) {
+            AnnouncePreviewStore.take(previewId);
+            event.editMessage("❌ Anúncio cancelado.").setEmbeds().setComponents().queue();
+            return;
+        }
+
+        if ("send".equals(action)) {
+            AnnouncePreviewStore.Draft confirmed = AnnouncePreviewStore.take(previewId);
+            if (confirmed == null) {
+                event.reply("❌ Este preview expirou ou já foi processado.").setEphemeral(true).queue();
+                return;
+            }
+
+            Guild guild = event.getGuild();
+            if (guild == null || !guild.getId().equals(confirmed.guildId())) {
+                event.editMessage("❌ Este comando só pode ser usado no servidor configurado.").setEmbeds().setComponents().queue();
+                return;
+            }
+
+            event.editMessage("⏳ Iniciando envio dos anúncios...").setEmbeds().setComponents().queue();
+            executeAnnounceBroadcast(guild, confirmed);
         }
     }
 
@@ -204,19 +263,54 @@ public class DiscordCommands extends ListenerAdapter {
         }
 
         String broadcast = event.getOption("broadcast").getAsString();
-        event.getHook().sendMessage("⏳ Iniciando envio dos anúncios...").queue();
+        String imageUrl = event.getOption("imagem") != null ? event.getOption("imagem").getAsString() : null;
+        boolean showField = event.getOption("field") == null || event.getOption("field").getAsBoolean();
 
+        String previewId = AnnouncePreviewStore.put(new AnnouncePreviewStore.Draft(
+                member.getId(),
+                guild.getId(),
+                broadcast,
+                imageUrl,
+                showField
+        ));
+
+        MessageEmbed previewEmbed = buildAnnounceEmbed(member.getEffectiveName(), broadcast, imageUrl, showField);
+        event.getHook().sendMessage("📋 **Preview do anúncio**\nRevise a mensagem abaixo antes de enviar.")
+                .addEmbeds(previewEmbed)
+                .addComponents(ActionRow.of(
+                        Button.success("announce:send:" + previewId, "Enviar"),
+                        Button.danger("announce:cancel:" + previewId, "Cancelar")
+                ))
+                .queue();
+    }
+
+    private MessageEmbed buildAnnounceEmbed(String targetName, String broadcast, String imageUrl, boolean showField) {
+        EmbedBuilder builder = new EmbedBuilder()
+                .setTitle("Olá, " + targetName + "!")
+                .setDescription(broadcast.replace("\\n", "\n"))
+                .setColor(new Color(0, 98, 255));
+
+        if (imageUrl != null && !imageUrl.isBlank()) {
+            builder.setImage(imageUrl);
+        }
+        if (showField) {
+            builder.addField("Jogue agora, de graça!", ":video_game: **IP:** ``jogar.minesky.com.br``", false);
+        }
+        return builder.build();
+    }
+
+    private void executeAnnounceBroadcast(Guild guild, AnnouncePreviewStore.Draft draft) {
         guild.loadMembers().onSuccess(members -> {
             List<Member> targets = members.stream().filter(m -> !m.getUser().isBot()).toList();
             for (int i = 0; i < targets.size(); i++) {
                 Member target = targets.get(i);
                 int delaySeconds = i * 2;
-                MessageEmbed embed = new EmbedBuilder()
-                        .setTitle("Olá, " + target.getEffectiveName() + "!")
-                        .setDescription(broadcast.replace("\\n", "\n"))
-                        .setColor(new Color(0, 98, 255))
-                        .addField("Jogue agora, de graça!", ":video_game: **IP:** ``jogar.minesky.com.br``", false)
-                        .build();
+                MessageEmbed embed = buildAnnounceEmbed(
+                        target.getEffectiveName(),
+                        draft.broadcast(),
+                        draft.imageUrl(),
+                        draft.showField()
+                );
 
                 discordService.getProxy().getScheduler()
                         .buildTask(discordService.getPlugin(), () ->
