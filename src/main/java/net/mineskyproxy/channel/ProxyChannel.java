@@ -7,6 +7,10 @@ public final class ProxyChannel {
     public static final MinecraftChannelIdentifier IDENTIFIER =
             MinecraftChannelIdentifier.create("minesky", "network");
 
+    public static final String BEDROCK_PING_CHANNEL_NAME = "minesky:bedrockping";
+    public static final MinecraftChannelIdentifier BEDROCK_PING_IDENTIFIER =
+            MinecraftChannelIdentifier.create("minesky", "bedrockping");
+
     public static final String MSG_CONNECT = "Connect";
     public static final String MSG_PLAYER_COUNT = "PlayerCount";
 

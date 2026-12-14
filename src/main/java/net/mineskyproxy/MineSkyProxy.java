@@ -13,6 +13,7 @@ import com.velocitypowered.api.plugin.annotation.DataDirectory;
 import com.velocitypowered.api.proxy.ProxyServer;
 import net.minesky.api.messaging.Messaging;
 import net.mineskyproxy.addons.Emojis;
+import net.mineskyproxy.bedrock.BedrockPingService;
 import net.mineskyproxy.channel.PluginMessageListener;
 import net.mineskyproxy.channel.ProxyChannel;
 import net.mineskyproxy.channel.ProxyNetworkListener;
@@ -61,6 +62,7 @@ public class MineSkyProxy {
     private DualLinkRepository dualLinkRepository;
     private DiscordService discordService;
     private PrivateMessageService privateMessageService;
+    private BedrockPingService bedrockPingService;
 
     private static MineSkyProxy instance;
 
@@ -112,8 +114,14 @@ public class MineSkyProxy {
         proxy.getEventManager().register(this, new PlayerEvents());
         proxy.getEventManager().register(this, new VanishConnectListener(vanishCoordinator));
         proxy.getChannelRegistrar().register(ProxyChannel.IDENTIFIER);
+        proxy.getChannelRegistrar().register(ProxyChannel.BEDROCK_PING_IDENTIFIER);
         proxy.getEventManager().register(this, new PluginMessageListener(proxy, vanishManager, vanishCoordinator, logger));
         logger.info("Listeners do Velocity e canal '{}' registrados com sucesso.", ProxyChannel.IDENTIFIER.getId());
+
+        this.bedrockPingService = new BedrockPingService(this, proxy, logger);
+        proxy.getEventManager().register(this, bedrockPingService);
+        this.bedrockPingService.start();
+        logger.info("Canal '{}' registrado e envio de ping Bedrock iniciado.", ProxyChannel.BEDROCK_PING_CHANNEL_NAME);
 
         CommandManager commandManager = proxy.getCommandManager();
 
@@ -214,6 +222,10 @@ public class MineSkyProxy {
     @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
         logger.info("MineSkyProxy sendo desativado...");
+
+        if (bedrockPingService != null) {
+            bedrockPingService.shutdown();
+        }
 
         if (networkListener != null) {
             Messaging.unregisterListener(networkListener);
