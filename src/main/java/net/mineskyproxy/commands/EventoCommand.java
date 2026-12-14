@@ -7,6 +7,7 @@ import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import net.kyori.adventure.text.Component;
 import net.mineskyproxy.config.ProxyConfig;
+import net.mineskyproxy.custom.CustomCommandService;
 import net.mineskyproxy.managers.EventProxyManager;
 import net.mineskyproxy.model.ActiveEventInfo;
 import net.mineskyproxy.model.EventType;
@@ -21,11 +22,14 @@ public class EventoCommand implements SimpleCommand {
     private final ProxyServer server;
     private final ProxyConfig config;
     private final EventProxyManager eventManager;
+    private final CustomCommandService customCommandService;
 
-    public EventoCommand(ProxyServer server, ProxyConfig config, EventProxyManager eventManager) {
+    public EventoCommand(ProxyServer server, ProxyConfig config, EventProxyManager eventManager,
+                         CustomCommandService customCommandService) {
         this.server = server;
         this.config = config;
         this.eventManager = eventManager;
+        this.customCommandService = customCommandService;
     }
 
     @Override
@@ -191,6 +195,9 @@ public class EventoCommand implements SimpleCommand {
                 }
 
                 config.load();
+                if (customCommandService != null) {
+                    customCommandService.reload();
+                }
                 source.sendMessage(config.getMessage("reloaded"));
             }
 

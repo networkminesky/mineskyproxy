@@ -1,0 +1,78 @@
+# =======================================================
+#        MineSkyProxy - Comandos customizados
+# =======================================================
+# Cada chave em "commands" é o comando principal (sem "/").
+# Campos:
+#   enabled:          true/false
+#   aliases:          lista de aliases do comando
+#   permission:       permissão exigida (vazio = todos podem usar)
+#   cooldown-seconds: cooldown por jogador em segundos (0 = sem cooldown)
+#   lines:            linhas enviadas ao executar o comando
+#
+# Formatação suportada nas linhas:
+#   - Códigos legados: &a, &l, &n, ...
+#   - Hex: &#RRGGBB
+#   - MiniMessage: <gradient:#ff0000:#00ff00>texto</gradient>, <click:open_url:'https://...'>, <hover:show_text:'...'>
+#   - URLs http:// e https:// em texto legado viram links clicáveis automaticamente
+#   - Placeholders: {player}, {server}, {online}
+#
+# Após editar, execute: /mineskyproxy reload  (ou /evento reload)
+
+commands:
+  site:
+    enabled: true
+    aliases:
+      - website
+    permission: ""
+    cooldown-seconds: 3
+    lines:
+      - ""
+      - "&fAcesse nosso site oficial:"
+      - "&b&n<click:open_url:'https://minesky.com.br'><hover:show_text:'Abrir site'>https://minesky.com.br</hover></click>"
+      - ""
+
+  store:
+    enabled: true
+    aliases: []
+    permission: ""
+    cooldown-seconds: 3
+    lines:
+      - ""
+      - "&fAcesse nossa loja oficial e adquira seu VIP:"
+      - "&b&n<click:open_url:'https://minesky.com.br/#loja'><hover:show_text:'Abrir loja'>https://minesky.com.br/#loja</hover></click>"
+      - ""
+
+  discord:
+    enabled: true
+    aliases:
+      - dc
+    permission: ""
+    cooldown-seconds: 3
+    lines:
+      - "&fEntre no nosso Discord: &9&n<click:open_url:'https://minesky.com.br/discord'><hover:show_text:'Entrar no discord'>https://minesky.com.br/discord</hover></click>"
+      - "&7Clique no link para entrar."
+
+  regras:
+    enabled: true
+    aliases:
+      - rules
+    permission: ""
+    cooldown-seconds: 5
+    lines:
+      - "&c&lREGRAS DO SERVIDOR"
+      - "&f- Respeite todos os jogadores e a equipe."
+      - "&f- Não use cheats, hacks ou exploits."
+      - "&f- Não faça propaganda de outros servidores."
+      - "&fLeia as regras completas em &b&n<click:open_url:'https://minesky.com.br/#regras'><hover:show_text:'Ver regras'>https://minesky.com.br/#regras</hover></click>"
+      - ""
+
+  # Exemplo com MiniMessage e permissão:
+  # site:
+  #   enabled: true
+  #   aliases:
+  #     - website
+  #   permission: "minesky.command.site"
+  #   cooldown-seconds: 3
+  #   lines:
+  #     - "<gradient:#00AAFF:#00FFAA><b>Nosso site:</b></gradient> <click:open_url:'https://minesky.com.br'><hover:show_text:'Abrir site'>https://minesky.com.br</hover></click>"
+  #     - "<gray>Olá, <white>{player}</white>! Você está em <aqua>{server}</aqua> ({online} online).</gray>"

@@ -27,6 +27,7 @@ import net.mineskyproxy.messaging.PrivateMessageService;
 import net.mineskyproxy.mute.MuteSyncService;
 import net.mineskyproxy.vanish.VanishConnectListener;
 import net.mineskyproxy.vanish.VanishCoordinator;
+import net.mineskyproxy.custom.CustomCommandService;
 import net.mineskyproxy.database.DualLinkRepository;
 import net.mineskyproxy.database.MainframeLinkRepository;
 import net.mineskyproxy.database.MariaDbLinkRepository;
@@ -65,6 +66,7 @@ public class MineSkyProxy {
     private PrivateMessageService privateMessageService;
     private BedrockPingService bedrockPingService;
     private MuteSyncService muteSyncService;
+    private CustomCommandService customCommandService;
 
     private static MineSkyProxy instance;
 
@@ -100,6 +102,7 @@ public class MineSkyProxy {
         this.vanishCoordinator = new VanishCoordinator(proxy, vanishManager, config.getVanishSharedSecret(), config.isVanishDebug(), logger);
         this.tellManager = new TellManager();
         this.muteSyncService = new MuteSyncService(logger);
+        this.customCommandService = new CustomCommandService(this, proxy, config, dataDirectory, logger);
         this.privateMessageService = new PrivateMessageService(proxy, tellManager, vanishManager, muteSyncService);
 
         registerDiscordSlashCommandCatalog();
@@ -134,7 +137,7 @@ public class MineSkyProxy {
                 .aliases("eventos")
                 .plugin(this)
                 .build();
-        commandManager.register(eventoMeta, new EventoCommand(proxy, config, eventProxyManager));
+        commandManager.register(eventoMeta, new EventoCommand(proxy, config, eventProxyManager, customCommandService));
         logger.info("Comando /evento (/eventos) registrado.");
 
         CommandMeta staffChatMeta = commandManager.metaBuilder("staffchat")
@@ -210,6 +213,16 @@ public class MineSkyProxy {
         commandManager.register(linkMigrateMeta, new LinkMigrateCommand(this));
         logger.info("Comandos de vinculo Discord (/vincular, /desvincular, /linkmigrate) registrados.");
 
+        CommandMeta mineskyProxyMeta = commandManager.metaBuilder("mineskyproxy")
+                .aliases("msp")
+                .plugin(this)
+                .build();
+        commandManager.register(mineskyProxyMeta, new MineSkyProxyCommand(config, customCommandService));
+        logger.info("Comando /mineskyproxy (/msp) registrado.");
+
+        proxy.getEventManager().register(this, customCommandService);
+        customCommandService.reload();
+
         logger.info("MineSkyProxy inicializado e pronto para operacao!");
     }
 
@@ -230,6 +243,10 @@ public class MineSkyProxy {
 
         if (bedrockPingService != null) {
             bedrockPingService.shutdown();
+        }
+
+        if (customCommandService != null) {
+            customCommandService.shutdown();
         }
 
         if (networkListener != null) {
@@ -310,6 +327,10 @@ public class MineSkyProxy {
 
     public MuteSyncService getMuteSyncService() {
         return muteSyncService;
+    }
+
+    public CustomCommandService getCustomCommandService() {
+        return customCommandService;
     }
 
     private void registerDiscordSlashCommandCatalog() {

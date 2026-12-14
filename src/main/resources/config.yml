@@ -81,6 +81,8 @@ messages:
   sent-player: "<prefix> <green>Jogador <yellow><player></yellow> enviado para o servidor de eventos!</green>"
   sent-all: "<prefix> <green>Todos os jogadores do lobby foram enviados ao servidor de eventos!</green>"
   reloaded: "<prefix> <green>Configurações recarregadas com sucesso!</green>"
+  custom-command-no-permission: "<prefix> <red>Você não tem permissão para usar este comando.</red>"
+  custom-command-cooldown: "<prefix> <yellow>Aguarde <white><seconds>s</white> para usar este comando novamente.</yellow>"
   
   help-header: "<dark_gray>----- <gold><b>MineSky Eventos (Proxy)</b></gold> <dark_gray>-----</dark_gray>"
   help-entrar: "<yellow>/evento entrar</yellow> <gray>- Entra no servidor de eventos</gray>"
