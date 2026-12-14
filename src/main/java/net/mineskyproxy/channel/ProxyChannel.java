@@ -11,6 +11,10 @@ public final class ProxyChannel {
     public static final MinecraftChannelIdentifier BEDROCK_PING_IDENTIFIER =
             MinecraftChannelIdentifier.create("minesky", "bedrockping");
 
+    public static final String MUTE_CHANNEL_NAME = "minesky:mute";
+    public static final MinecraftChannelIdentifier MUTE_IDENTIFIER =
+            MinecraftChannelIdentifier.create("minesky", "mute");
+
     public static final String MSG_CONNECT = "Connect";
     public static final String MSG_PLAYER_COUNT = "PlayerCount";
 

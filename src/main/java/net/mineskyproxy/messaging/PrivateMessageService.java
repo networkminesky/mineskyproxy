@@ -11,6 +11,8 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.mineskyproxy.addons.Emojis;
 import net.mineskyproxy.managers.TellManager;
 import net.mineskyproxy.managers.VanishManager;
+import net.mineskyproxy.mute.MuteEntry;
+import net.mineskyproxy.mute.MuteSyncService;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -23,11 +25,14 @@ public final class PrivateMessageService {
     private final ProxyServer server;
     private final TellManager tellManager;
     private final VanishManager vanishManager;
+    private final MuteSyncService muteSyncService;
 
-    public PrivateMessageService(ProxyServer server, TellManager tellManager, VanishManager vanishManager) {
+    public PrivateMessageService(ProxyServer server, TellManager tellManager, VanishManager vanishManager,
+                                 MuteSyncService muteSyncService) {
         this.server = server;
         this.tellManager = tellManager;
         this.vanishManager = vanishManager;
+        this.muteSyncService = muteSyncService;
     }
 
     public void sendTell(Player sender, String targetName, String rawMessage) {
@@ -78,6 +83,9 @@ public final class PrivateMessageService {
         if (rawMessage == null || rawMessage.isBlank()) {
             return;
         }
+        if (isMuted(sender)) {
+            return;
+        }
         if (sender.equals(target)) {
             sender.sendMessage(Component.text("Você não pode enviar mensagem privada para si mesmo.", NamedTextColor.RED));
             return;
@@ -109,6 +117,18 @@ public final class PrivateMessageService {
         tellManager.setLastTell(target.getUniqueId(), sender.getUniqueId());
 
         broadcastSpy(sender, senderServer, target, targetServer, cleanMessage);
+    }
+
+    private boolean isMuted(Player sender) {
+        if (muteSyncService == null) {
+            return false;
+        }
+        MuteEntry mute = muteSyncService.getActiveMute(sender.getUniqueId());
+        if (mute == null) {
+            return false;
+        }
+        sender.sendMessage(MuteSyncService.formatMuteMessage(mute));
+        return true;
     }
 
     public void toggleSpy(Player staff) {

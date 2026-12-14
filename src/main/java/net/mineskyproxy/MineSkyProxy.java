@@ -24,6 +24,7 @@ import net.mineskyproxy.managers.RewardManager;
 import net.mineskyproxy.managers.TellManager;
 import net.mineskyproxy.managers.VanishManager;
 import net.mineskyproxy.messaging.PrivateMessageService;
+import net.mineskyproxy.mute.MuteSyncService;
 import net.mineskyproxy.vanish.VanishConnectListener;
 import net.mineskyproxy.vanish.VanishCoordinator;
 import net.mineskyproxy.database.DualLinkRepository;
@@ -63,6 +64,7 @@ public class MineSkyProxy {
     private DiscordService discordService;
     private PrivateMessageService privateMessageService;
     private BedrockPingService bedrockPingService;
+    private MuteSyncService muteSyncService;
 
     private static MineSkyProxy instance;
 
@@ -97,7 +99,8 @@ public class MineSkyProxy {
         this.vanishManager.load();
         this.vanishCoordinator = new VanishCoordinator(proxy, vanishManager, config.getVanishSharedSecret(), config.isVanishDebug(), logger);
         this.tellManager = new TellManager();
-        this.privateMessageService = new PrivateMessageService(proxy, tellManager, vanishManager);
+        this.muteSyncService = new MuteSyncService(logger);
+        this.privateMessageService = new PrivateMessageService(proxy, tellManager, vanishManager, muteSyncService);
 
         registerDiscordSlashCommandCatalog();
         this.discordService = new DiscordService(this, proxy, config, dualLinkRepository, logger);
@@ -115,6 +118,8 @@ public class MineSkyProxy {
         proxy.getEventManager().register(this, new VanishConnectListener(vanishCoordinator));
         proxy.getChannelRegistrar().register(ProxyChannel.IDENTIFIER);
         proxy.getChannelRegistrar().register(ProxyChannel.BEDROCK_PING_IDENTIFIER);
+        proxy.getChannelRegistrar().register(ProxyChannel.MUTE_IDENTIFIER);
+        proxy.getEventManager().register(this, muteSyncService);
         proxy.getEventManager().register(this, new PluginMessageListener(proxy, vanishManager, vanishCoordinator, logger));
         logger.info("Listeners do Velocity e canal '{}' registrados com sucesso.", ProxyChannel.IDENTIFIER.getId());
 
@@ -301,6 +306,10 @@ public class MineSkyProxy {
 
     public PrivateMessageService getPrivateMessageService() {
         return privateMessageService;
+    }
+
+    public MuteSyncService getMuteSyncService() {
+        return muteSyncService;
     }
 
     private void registerDiscordSlashCommandCatalog() {
