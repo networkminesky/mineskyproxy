@@ -98,7 +98,10 @@ messages:
 # O mesmo shared-secret precisa estar em AnarchyVanish e MineSkyVanish
 # (Lobby e Survival). Não registre /v aqui: esse comando continua nos backends.
 vanish:
+  # TROQUE ESTE VALOR. Use o mesmo em AnarchyVanish e MineSkyVanish.
   shared-secret: "minesky-vanish-change-me"
+  # Loga cada frame de vanish (1 linha por pacote). Deixe false em producao.
+  debug: false
 
 # =======================================================
 #          MineSkyProxy - Database (Dual Write)

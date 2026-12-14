@@ -4,8 +4,11 @@ import net.mineskyproxy.database.MariaDbLinkRepository;
 import org.slf4j.Logger;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -15,9 +18,12 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class VanishManager {
 
@@ -29,15 +35,20 @@ public class VanishManager {
             )
             """;
 
+    /** Janela de coalescing: N toggles seguidos viram uma unica escrita. */
+    private static final long PERSIST_DEBOUNCE_MS = 250L;
+
     private final Set<UUID> vanishedPlayers = ConcurrentHashMap.newKeySet();
     private final Path file;
     private final MariaDbLinkRepository database;
     private final Logger logger;
-    private final ExecutorService io = Executors.newSingleThreadExecutor(runnable -> {
+    private final ScheduledExecutorService io = Executors.newSingleThreadScheduledExecutor(runnable -> {
         Thread thread = new Thread(runnable, "minesky-vanish-persist");
         thread.setDaemon(true);
         return thread;
     });
+    private final AtomicReference<ScheduledFuture<?>> pendingPersist = new AtomicReference<>();
+    private volatile boolean shuttingDown;
 
     public VanishManager() {
         this.file = null;
@@ -96,26 +107,58 @@ public class VanishManager {
         schedulePersist();
     }
 
+    /**
+     * Grava o estado pendente e encerra o executor. Deve ser chamado apenas no shutdown da proxy.
+     * Nao usa {@code Future.get()}: apenas {@code execute} + {@code awaitTermination}.
+     */
     public void flush() {
+        shuttingDown = true;
+        ScheduledFuture<?> pending = pendingPersist.getAndSet(null);
+        if (pending != null) {
+            pending.cancel(false);
+        }
         if (file == null) {
+            io.shutdown();
             return;
         }
         try {
-            io.submit(this::persistSync).get(5, TimeUnit.SECONDS);
-        } catch (Exception e) {
-            if (logger != null) {
-                logger.warn("[VANISH] Falha ao gravar estado antes de desligar: {}", e.getMessage());
+            io.execute(this::persistSyncSafe);
+        } catch (RejectedExecutionException ignored) {
+            // executor ja encerrado
+        }
+        io.shutdown();
+        try {
+            if (!io.awaitTermination(5L, TimeUnit.SECONDS) && logger != null) {
+                logger.warn("[VANISH] Persistencia nao terminou em 5s; vanish-state.txt pode estar desatualizado.");
             }
-        } finally {
-            io.shutdown();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
         }
     }
 
     private void schedulePersist() {
-        if (file == null) {
+        if (file == null || shuttingDown) {
             return;
         }
-        io.execute(this::persistSync);
+        try {
+            ScheduledFuture<?> next = io.schedule(this::persistSyncSafe, PERSIST_DEBOUNCE_MS, TimeUnit.MILLISECONDS);
+            ScheduledFuture<?> previous = pendingPersist.getAndSet(next);
+            if (previous != null && previous != next) {
+                previous.cancel(false);
+            }
+        } catch (RejectedExecutionException ignored) {
+            pendingPersist.set(null);
+        }
+    }
+
+    private void persistSyncSafe() {
+        try {
+            persistSync();
+        } catch (Exception e) {
+            if (logger != null) {
+                logger.warn("[VANISH] Falha ao persistir estado de vanish: {}", e.getMessage());
+            }
+        }
     }
 
     private void persistSync() {
@@ -129,7 +172,7 @@ public class VanishManager {
             return loaded;
         }
         try {
-            for (String line : Files.readAllLines(file)) {
+            for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
                 if (line.isBlank()) {
                     continue;
                 }
@@ -137,20 +180,29 @@ public class VanishManager {
             }
         } catch (Exception e) {
             if (logger != null) {
-                logger.warn("[VANISH] Não foi possível ler {}: {}", file.getFileName(), e.getMessage());
+                logger.warn("[VANISH] Nao foi possivel ler {}: {}", file.getFileName(), e.getMessage());
             }
         }
         return loaded;
     }
 
     private void writeFile() {
+        if (file == null) {
+            return;
+        }
+        Path temp = file.resolveSibling(file.getFileName() + ".tmp");
         try {
             Files.createDirectories(file.getParent());
             StringBuilder body = new StringBuilder();
             for (UUID uuid : vanishedPlayers) {
                 body.append(uuid).append('\n');
             }
-            Files.writeString(file, body.toString());
+            Files.writeString(temp, body.toString(), StandardCharsets.UTF_8);
+            try {
+                Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException notAtomic) {
+                Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException e) {
             if (logger != null) {
                 logger.warn("[VANISH] Falha ao gravar {}: {}", file.getFileName(), e.getMessage());
@@ -173,7 +225,7 @@ public class VanishManager {
             }
         } catch (Exception e) {
             if (logger != null) {
-                logger.warn("[VANISH] MariaDB indisponível, usando arquivo local: {}", e.getMessage());
+                logger.warn("[VANISH] MariaDB indisponivel, usando arquivo local: {}", e.getMessage());
             }
             return null;
         }
@@ -183,6 +235,7 @@ public class VanishManager {
         if (database == null || !database.isEnabled()) {
             return;
         }
+        Set<UUID> snapshot = Set.copyOf(vanishedPlayers);
         try (Connection connection = database.openConnection()) {
             connection.setAutoCommit(false);
             try (Statement statement = connection.createStatement()) {
@@ -191,7 +244,7 @@ public class VanishManager {
             }
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT INTO network_vanish (player_uuid, vanished) VALUES (?, 1)")) {
-                for (UUID uuid : vanishedPlayers) {
+                for (UUID uuid : snapshot) {
                     insert.setString(1, uuid.toString());
                     insert.addBatch();
                 }

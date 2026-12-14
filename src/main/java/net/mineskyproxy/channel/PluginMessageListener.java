@@ -44,6 +44,12 @@ public class PluginMessageListener {
             return;
         }
 
+        if (event.getData().length > VanishFrames.MAX_FRAME_BYTES) {
+            logger.warn("[VANISH][WARN] {} enviou frame de {} bytes (limite {}). Descartado antes do parse.",
+                    serverConnection.getServerInfo().getName(), event.getData().length, VanishFrames.MAX_FRAME_BYTES);
+            return;
+        }
+
         try {
             ByteArrayDataInput in = ByteStreams.newDataInput(event.getData());
             String subChannel = in.readUTF();
@@ -51,7 +57,8 @@ public class PluginMessageListener {
             switch (subChannel) {
                 case ProxyChannel.MSG_CONNECT -> handleConnect(serverConnection.getPlayer(), in.readUTF());
                 case ProxyChannel.MSG_PLAYER_COUNT -> handlePlayerCount(serverConnection, in.readUTF());
-                case VanishFrames.SUB_SYNC, VanishFrames.SUB_QUERY, VanishFrames.SUB_HELLO -> {
+                case VanishFrames.SUB_SYNC, VanishFrames.SUB_QUERY, VanishFrames.SUB_HELLO,
+                     VanishFrames.SUB_SYNC2, VanishFrames.SUB_HELLO2 -> {
                     if (vanishCoordinator != null) {
                         vanishCoordinator.accepts(event.getData(), serverConnection);
                     }

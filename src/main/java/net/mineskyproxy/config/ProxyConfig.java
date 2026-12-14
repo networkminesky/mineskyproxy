@@ -47,6 +47,7 @@ public class ProxyConfig {
     private String prefix = "<gradient:#FF5555:#FFAA00><b>MineSky</b></gradient> <dark_gray>»</dark_gray>";
 
     private String vanishSharedSecret = VanishFrames.DEFAULT_SECRET;
+    private boolean vanishDebug = false;
     private DatabaseSettings databaseSettings = defaultDatabaseSettings();
     private DiscordSettings discordSettings = defaultDiscordSettings();
 
@@ -122,13 +123,21 @@ public class ProxyConfig {
             } else {
                 logger.info("[VANISH] seção vanish ausente. Usando fallback.");
             }
+            this.vanishDebug = vanishNode.node("debug").getBoolean(false);
             if (configuredSecret == null || configuredSecret.isBlank() || VanishFrames.DEFAULT_SECRET.equals(configuredSecret)) {
-                logger.warn("[VANISH][WARN] vanish.shared-secret ausente ou igual a \"minesky-vanish-change-me\".");
                 this.vanishSharedSecret = VanishFrames.DEFAULT_SECRET;
+                logger.error("==========================================================");
+                logger.error("  [VANISH][SEVERE] vanish.shared-secret ESTA NO VALOR PADRAO");
+                logger.error("  Qualquer backend com o segredo padrao pode forjar vanish.");
+                logger.error("  Troque vanish.shared-secret no config.yml do MineSkyProxy e");
+                logger.error("  Network.SharedSecret nos config.yml de AnarchyVanish e MineSkyVanish.");
+                logger.error("  A rede continua ATIVA para nao derrubar producao.");
+                logger.error("==========================================================");
             } else {
                 this.vanishSharedSecret = configuredSecret;
                 logger.info("[VANISH] SharedSecret customizado.");
             }
+            logger.info("[VANISH] Debug de pacotes: {}.", this.vanishDebug ? "ATIVO" : "desligado");
             loadDatabaseSettings(root.node("database"));
             loadDiscordSettings(root);
 
@@ -223,6 +232,10 @@ public class ProxyConfig {
 
     public String getVanishSharedSecret() {
         return vanishSharedSecret;
+    }
+
+    public boolean isVanishDebug() {
+        return vanishDebug;
     }
 
     public DatabaseSettings getDatabaseSettings() {

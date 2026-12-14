@@ -93,7 +93,7 @@ public class MineSkyProxy {
 
         this.vanishManager = new VanishManager(dataDirectory, mariaDbLinkRepository, logger);
         this.vanishManager.load();
-        this.vanishCoordinator = new VanishCoordinator(proxy, vanishManager, config.getVanishSharedSecret(), logger);
+        this.vanishCoordinator = new VanishCoordinator(proxy, vanishManager, config.getVanishSharedSecret(), config.isVanishDebug(), logger);
         this.tellManager = new TellManager();
         this.privateMessageService = new PrivateMessageService(proxy, tellManager, vanishManager);
 
