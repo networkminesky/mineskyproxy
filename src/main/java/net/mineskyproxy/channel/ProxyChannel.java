@@ -15,6 +15,10 @@ public final class ProxyChannel {
     public static final MinecraftChannelIdentifier MUTE_IDENTIFIER =
             MinecraftChannelIdentifier.create("minesky", "mute");
 
+    public static final String KICK_CHANNEL_NAME = "minesky:kick";
+    public static final MinecraftChannelIdentifier KICK_IDENTIFIER =
+            MinecraftChannelIdentifier.create("minesky", "kick");
+
     public static final String MSG_CONNECT = "Connect";
     public static final String MSG_PLAYER_COUNT = "PlayerCount";
 

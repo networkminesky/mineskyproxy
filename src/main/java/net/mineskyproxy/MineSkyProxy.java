@@ -24,6 +24,7 @@ import net.mineskyproxy.managers.RewardManager;
 import net.mineskyproxy.managers.TellManager;
 import net.mineskyproxy.managers.VanishManager;
 import net.mineskyproxy.messaging.PrivateMessageService;
+import net.mineskyproxy.kick.KickSyncService;
 import net.mineskyproxy.mute.MuteSyncService;
 import net.mineskyproxy.vanish.VanishConnectListener;
 import net.mineskyproxy.vanish.VanishCoordinator;
@@ -67,6 +68,7 @@ public class MineSkyProxy {
     private BedrockPingService bedrockPingService;
     private MuteSyncService muteSyncService;
     private CustomCommandService customCommandService;
+    private KickSyncService kickSyncService;
 
     private static MineSkyProxy instance;
 
@@ -102,6 +104,7 @@ public class MineSkyProxy {
         this.vanishCoordinator = new VanishCoordinator(proxy, vanishManager, config.getVanishSharedSecret(), config.isVanishDebug(), logger);
         this.tellManager = new TellManager();
         this.muteSyncService = new MuteSyncService(logger);
+        this.kickSyncService = new KickSyncService(proxy, logger);
         this.customCommandService = new CustomCommandService(this, proxy, config, dataDirectory, logger);
         this.privateMessageService = new PrivateMessageService(proxy, tellManager, vanishManager, muteSyncService);
 
@@ -122,7 +125,9 @@ public class MineSkyProxy {
         proxy.getChannelRegistrar().register(ProxyChannel.IDENTIFIER);
         proxy.getChannelRegistrar().register(ProxyChannel.BEDROCK_PING_IDENTIFIER);
         proxy.getChannelRegistrar().register(ProxyChannel.MUTE_IDENTIFIER);
+        proxy.getChannelRegistrar().register(ProxyChannel.KICK_IDENTIFIER);
         proxy.getEventManager().register(this, muteSyncService);
+        proxy.getEventManager().register(this, kickSyncService);
         proxy.getEventManager().register(this, new PluginMessageListener(proxy, vanishManager, vanishCoordinator, logger));
         logger.info("Listeners do Velocity e canal '{}' registrados com sucesso.", ProxyChannel.IDENTIFIER.getId());
 
